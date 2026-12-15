@@ -24,6 +24,23 @@ project library — built as a working MVP, not a mockup.
 | Per-user data isolation | Works locally (single guarded data layer) |
 | Arabic/English switch with direction flip | Works |
 
+### Phase 2 additions (accounts, dashboard, projects, security)
+
+| Area | State |
+| --- | --- |
+| Registration with confirm password + terms, login with "remember me", logout, session persistence | Works |
+| Protected routes (unauthenticated → login, authenticated → dashboard) | Works |
+| Profile: name, avatar upload (160px crop), language, preferences, password change with current-password check, account deletion | Works |
+| Dashboard: welcome by first name, member-since, plan, project/content/plan/activity counts, recent projects, favorite tools, recent activity, empty states | Works |
+| My Projects: create/edit/delete with category (images, videos, designs, writing, audio, other), thumbnail upload, search, category filter, sort, favorites | Works |
+| My Favorites: tools + projects | Works |
+| Usage history: tool, action, project, status, credits, timestamp, filter by type | Works |
+| Notifications center: welcome / project / profile notices, unread badge, mark one or all read | Works |
+| Help center (AR/EN) | Works |
+| Row-level isolation for every collection | Enforced in one guarded data layer; Firestore rules ready in `firestore.rules` |
+| Email verification, password reset email | **Not available** — needs Firebase Auth + an email sender; the login screen says so |
+| Cross-device sync | **Not available** — needs the Firebase project (see `docs/FIREBASE_SETUP.md`) |
+
 ## What is deliberately **not** available
 
 | Feature | Why | What it needs |
@@ -77,6 +94,10 @@ Any static host works because the build is fully static and uses hash routing
 
 `supabase/schema.sql` contains the portable model (profiles, projects,
 saved_content, plan_items, usage_records) with row level security policies.
+`firestore.rules` + `docs/FIREBASE_SETUP.md` carry the same model for Firebase
+(profiles, projects, saved_content, plan_items, favorites, activity_logs,
+notifications) with owner-only rules; `src/lib/firebase.ts` is the adapter
+boundary and stays inactive until the five config values exist.
 The shipped build implements the same model locally in `src/lib/idb.ts`
 (IndexedDB) behind one guarded access layer in `src/lib/repo.ts` — every read
 filters by the session user and every write verifies ownership first.
