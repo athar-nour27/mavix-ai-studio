@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../lib/auth'
 import { useI18n } from '../lib/i18n'
-import { deletePlan, listPlan, logUsage, upsertPlan } from '../lib/repo'
+import { deletePlan, listPlan, logUsage, upsertPlan } from '../lib/data'
 import type { PlanItem, PlanStatus } from '../lib/types'
 import { Icon } from '../components/Icons'
 import { Modal, useToast } from '../components/UI'

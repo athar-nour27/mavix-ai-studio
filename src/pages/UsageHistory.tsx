@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../lib/auth'
 import { useI18n } from '../lib/i18n'
-import { listProjects, listUsage } from '../lib/repo'
+import { listProjects, listUsage } from '../lib/data'
 import type { Project, UsageRecord } from '../lib/types'
 import { Icon } from '../components/Icons'
 import { Badge, Empty, Spinner } from '../components/UI'

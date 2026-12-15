@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../lib/auth'
 import { useI18n } from '../lib/i18n'
-import { deleteUserData, globalStats, listUsers, setUserRole } from '../lib/repo'
+import { deleteUserData, globalStats, listUsers, setUserRole } from '../lib/data'
 import type { User } from '../lib/types'
 import { Icon } from '../components/Icons'
 import { Badge, Empty, useToast } from '../components/UI'

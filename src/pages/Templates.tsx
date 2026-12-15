@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useAuth } from '../lib/auth'
 import { useI18n } from '../lib/i18n'
-import { logUsage } from '../lib/repo'
+import { logUsage } from '../lib/data'
 import { templates, drawTemplate } from '../data/templates'
 import type { DesignTemplate } from '../data/templates'
 import { Icon } from '../components/Icons'

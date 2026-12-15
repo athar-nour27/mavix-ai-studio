@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '../lib/auth'
 import { useI18n } from '../lib/i18n'
-import { logUsage } from '../lib/repo'
+import { logUsage } from '../lib/data'
 import { Icon } from '../components/Icons'
 import { Badge, useToast } from '../components/UI'
 import { downloadBlob, extensionFor, fileToDataURL, formatBytes, loadImageFromFile, processImage, removeBackground } from '../lib/image'
