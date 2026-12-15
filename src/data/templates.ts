@@ -156,13 +156,13 @@ export function drawTemplate(
   ctx.globalAlpha = 1
 
   const lines = wrapText(ctx, values.headline, width - pad * 2, headlineSize, `800 ${headlineSize}px Cairo, sans-serif`)
-  const totalHeight = lines.length * headlineSize * 1.22 + subSize * 2.2
+  const totalHeight = lines.length * headlineSize * 1.34 + subSize * 2.2
   let y = height / 2 - totalHeight / 2 + headlineSize
   ctx.font = `800 ${headlineSize}px Cairo, sans-serif`
   ctx.fillStyle = '#F2F4FA'
   for (const line of lines) {
     ctx.fillText(line, width - pad, y)
-    y += headlineSize * 1.22
+    y += headlineSize * 1.34
   }
 
   y += subSize * 0.6
