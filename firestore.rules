@@ -87,6 +87,11 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    match /payment_config/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
     match /subscription_plans/{planId} {
       allow read: if true;
       allow write: if isAdmin();
