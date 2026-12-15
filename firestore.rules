@@ -24,14 +24,19 @@ service cloud.firestore {
     // profile. The flag itself is immutable for clients (see profiles rule), so
     // nobody can promote themselves.
     function isAdmin() {
-      return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+      return signedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        || (exists(/databases/$(database)/documents/profiles/$(request.auth.uid))
+            && get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.role == 'admin')
+      );
     }
 
     // profiles: one document per user, keyed by uid.
     match /profiles/{userId} {
       allow read: if signedIn() && (request.auth.uid == userId || isAdmin());
       allow create: if signedIn() && request.auth.uid == userId
-                    && request.resource.data.user_id == userId;
+                    && request.resource.data.user_id == userId
+                    && request.resource.data.role == 'user';
       allow update: if signedIn() && request.auth.uid == userId
                     && request.resource.data.user_id == userId
                     && request.resource.data.role == resource.data.role;
