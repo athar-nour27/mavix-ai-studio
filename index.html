@@ -27,6 +27,16 @@
     <link rel="stylesheet" crossorigin href="./assets/index-undSEzsk.css">
   </head>
   <body>
+    <script>
+      // The app routes with a hash router. A typed path like /app/admin must not
+      // land on a blank page, so fold it into the hash form before boot.
+      (function () {
+        var p = location.pathname.replace(/\/+$/, '');
+        if (p && p !== '/' && p !== '/index.html' && !location.hash) {
+          location.replace('/#' + p + location.search);
+        }
+      })();
+    </script>
     <div id="root"></div>
   </body>
 </html>
