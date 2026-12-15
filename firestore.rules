@@ -29,7 +29,7 @@ service cloud.firestore {
 
     // profiles: one document per user, keyed by uid.
     match /profiles/{userId} {
-      allow read: if signedIn() && request.auth.uid == userId;
+      allow read: if signedIn() && (request.auth.uid == userId || isAdmin());
       allow create: if signedIn() && request.auth.uid == userId
                     && request.resource.data.user_id == userId;
       allow update: if signedIn() && request.auth.uid == userId
@@ -131,6 +131,13 @@ service cloud.firestore {
       allow create: if stampsSelf()
                     && request.resource.data.status == 'queued'
                     && request.resource.data.credits_charged == 0;
+      allow update, delete: if false;
+    }
+
+    // Append-only audit trail for admin actions.
+    match /admin_activity_logs/{docId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && request.resource.data.actor_id == request.auth.uid;
       allow update, delete: if false;
     }
 
