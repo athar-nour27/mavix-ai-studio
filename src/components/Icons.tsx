@@ -38,6 +38,7 @@ const paths: Record<string, string> = {
   star: 'M12 3l2.7 5.7 6.3.8-4.6 4.3 1.2 6.2L12 17l-5.6 3 1.2-6.2L3 9.5l6.3-.8z',
   refresh: 'M20 12a8 8 0 1 1-2.5-5.8M20 4v4h-4',
   alert: 'M12 3 2.5 20h19zM12 9v5M12 17.5v.5',
+  bell: 'M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8M13.7 21a2 2 0 0 1-3.4 0',
   play: 'M7 4l13 8-13 8z',
   grid: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
   chart: 'M4 20V10M10 20V4M16 20v-7M22 20H2',

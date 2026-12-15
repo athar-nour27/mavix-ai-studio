@@ -135,7 +135,7 @@ export default function Layout() {
 
             <div className="relative" ref={bellRef}>
               <button type="button" onClick={() => setBell((v) => !v)} className="btn-ghost relative !px-2.5 !py-2" aria-label={t('nt.title')}>
-                <Icon name="alert" className="h-4 w-4" />
+                <Icon name="bell" className="h-4 w-4" />
                 {unread > 0 ? (
                   <span className="absolute -end-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-brand-500 px-1 text-[9px] font-black text-white">{unread}</span>
                 ) : null}

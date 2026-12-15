@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { useI18n } from '../lib/i18n'
-import { listContent, listFavorites, listPlan, listProjects, listUsage } from '../lib/repo'
+import { countUsage, listContent, listFavorites, listPlan, listProjects, listUsage } from '../lib/repo'
 import type { ContentItem, Favorite, PlanItem, Project, UsageRecord } from '../lib/types'
 import { Icon } from '../components/Icons'
 import { Badge, Empty, Spinner } from '../components/UI'
@@ -24,17 +24,19 @@ export default function Dashboard() {
   const [plan, setPlan] = useState<PlanItem[]>([])
   const [usage, setUsage] = useState<UsageRecord[]>([])
   const [favs, setFavs] = useState<Favorite[]>([])
+  const [usageTotal, setUsageTotal] = useState(0)
 
   useEffect(() => {
     if (!user) return
     let alive = true
     void (async () => {
-      const [p, c, pl, u, f] = await Promise.all([
+      const [p, c, pl, u, f, ut] = await Promise.all([
         listProjects(user.id),
         listContent(user.id),
         listPlan(user.id),
         listUsage(user.id, 6),
         listFavorites(user.id),
+        countUsage(user.id),
       ])
       if (!alive) return
       setProjects(p)
@@ -42,6 +44,7 @@ export default function Dashboard() {
       setPlan(pl)
       setUsage(u)
       setFavs(f)
+      setUsageTotal(ut)
       setLoading(false)
     })()
     return () => {
@@ -64,7 +67,7 @@ export default function Dashboard() {
     { label: 'd.projects', value: projects.length, icon: 'folder', to: '/app/projects' },
     { label: 'd.content', value: content.length, icon: 'file', to: '/app/projects' },
     { label: 'd.planned', value: plan.length, icon: 'calendar', to: '/app/planner' },
-    { label: 'd.usage', value: usage.length ? undefined : 0, icon: 'chart', to: '/app/usage' },
+    { label: 'd.usage', value: usageTotal, icon: 'chart', to: '/app/usage' },
   ]
 
   return (
@@ -94,7 +97,7 @@ export default function Dashboard() {
               <span className="grid h-9 w-9 place-items-center rounded-xl bg-brand-soft text-brand-300">
                 <Icon name={s.icon} className="h-4 w-4" />
               </span>
-              <span className="font-display text-2xl font-bold text-ink-100">{s.value ?? usage.length}</span>
+              <span className="font-display text-2xl font-bold text-ink-100">{s.value}</span>
             </div>
             <p className="text-[11px] font-bold text-ink-500">{t(s.label)}</p>
           </Link>
