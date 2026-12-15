@@ -1,6 +1,6 @@
 import { all, getOne, put, remove } from './idb'
 import { uid } from './crypto'
-import type { ContentItem, PlanItem, PlanStatus, Project, Role, UsageRecord, User } from './types'
+import type { AppNotification, ContentItem, Favorite, FavoriteType, NotificationType, PlanItem, PlanStatus, Project, ProjectCategory, Role, UsageRecord, User } from './types'
 
 const now = () => new Date().toISOString()
 
@@ -11,14 +11,31 @@ async function owned<T extends { id: string; userId: string }>(store: 'projects'
   return row
 }
 
+function normalizeProject(p: Project): Project {
+  return {
+    ...p,
+    category: p.category ?? 'other',
+    tags: p.tags ?? [],
+    favorite: p.favorite ?? false,
+    description: p.description ?? '',
+  }
+}
+
 export async function listProjects(userId: string, includeArchived = true): Promise<Project[]> {
-  const rows = (await all<Project>('projects')).filter((p) => p.userId === userId)
+  const rows = (await all<Project>('projects')).filter((p) => p.userId === userId).map(normalizeProject)
   return rows
     .filter((p) => includeArchived || p.status === 'active')
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
 }
 
-export async function createProject(userId: string, input: { name: string; description?: string; tags?: string[] }): Promise<Project> {
+export async function getProject(userId: string, id: string): Promise<Project> {
+  return normalizeProject(await owned<Project>('projects', id, userId))
+}
+
+export async function createProject(
+  userId: string,
+  input: { name: string; description?: string; tags?: string[]; category?: ProjectCategory; thumbnailUrl?: string },
+): Promise<Project> {
   const ts = now()
   const project: Project = {
     id: uid('prj'),
@@ -26,6 +43,9 @@ export async function createProject(userId: string, input: { name: string; descr
     name: input.name.trim() || 'Untitled',
     description: (input.description ?? '').trim(),
     tags: input.tags ?? [],
+    category: input.category ?? 'other',
+    thumbnailUrl: input.thumbnailUrl,
+    favorite: false,
     status: 'active',
     createdAt: ts,
     updatedAt: ts,
@@ -43,7 +63,12 @@ export async function deleteProject(userId: string, id: string): Promise<void> {
   await owned<Project>('projects', id, userId)
   const content = (await all<ContentItem>('content')).filter((c) => c.userId === userId && c.projectId === id)
   const plan = (await all<PlanItem>('plan')).filter((p) => p.userId === userId && p.projectId === id)
-  await Promise.all([...content.map((c) => remove('content', c.id)), ...plan.map((p) => remove('plan', p.id))])
+  const favs = (await all<Favorite>('favorites')).filter((f) => f.userId === userId && f.itemType === 'project' && f.itemId === id)
+  await Promise.all([
+    ...content.map((c) => remove('content', c.id)),
+    ...plan.map((p) => remove('plan', p.id)),
+    ...favs.map((f) => remove('favorites', f.id)),
+  ])
   await remove('projects', id)
 }
 
@@ -119,9 +144,85 @@ export async function deletePlan(userId: string, id: string): Promise<void> {
   await remove('plan', id)
 }
 
-export async function logUsage(userId: string, kind: string, detail: string, meta?: Record<string, unknown>): Promise<void> {
-  const record: UsageRecord = { id: uid('use'), userId, kind, detail, createdAt: now(), meta }
+export async function logUsage(
+  userId: string,
+  kind: string,
+  detail: string,
+  extra?: { tool?: string; status?: 'success' | 'error'; projectId?: string; credits?: number; meta?: Record<string, unknown> },
+): Promise<void> {
+  const record: UsageRecord = {
+    id: uid('use'),
+    userId,
+    kind,
+    detail,
+    createdAt: now(),
+    tool: extra?.tool ?? kind,
+    status: extra?.status ?? 'success',
+    projectId: extra?.projectId,
+    credits: extra?.credits ?? 0,
+    meta: extra?.meta,
+  }
   await put('usage', record)
+}
+
+/* ---------------- favorites ---------------- */
+
+export async function listFavorites(userId: string): Promise<Favorite[]> {
+  return (await all<Favorite>('favorites')).filter((f) => f.userId === userId).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+}
+
+export async function isFavorite(userId: string, itemType: FavoriteType, itemId: string): Promise<boolean> {
+  return (await listFavorites(userId)).some((f) => f.itemType === itemType && f.itemId === itemId)
+}
+
+/** Adds or removes a favorite and returns the new state. */
+export async function toggleFavorite(userId: string, itemType: FavoriteType, itemId: string): Promise<boolean> {
+  const existing = (await listFavorites(userId)).find((f) => f.itemType === itemType && f.itemId === itemId)
+  if (existing) {
+    await remove('favorites', existing.id)
+    return false
+  }
+  await put('favorites', { id: uid('fav'), userId, itemType, itemId, createdAt: now() } as Favorite)
+  return true
+}
+
+/* ---------------- notifications ---------------- */
+
+export async function listNotifications(userId: string): Promise<AppNotification[]> {
+  return (await all<AppNotification>('notifications')).filter((n) => n.userId === userId).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+}
+
+export async function addNotification(
+  userId: string,
+  input: { title: string; message: string; type?: NotificationType },
+): Promise<AppNotification> {
+  const item: AppNotification = {
+    id: uid('ntf'),
+    userId,
+    title: input.title,
+    message: input.message,
+    type: input.type ?? 'system',
+    read: false,
+    createdAt: now(),
+  }
+  return put('notifications', item)
+}
+
+export async function markNotificationRead(userId: string, id: string): Promise<void> {
+  const row = await getOne<AppNotification>('notifications', id)
+  if (!row || row.userId !== userId) throw new Error('not-found-or-forbidden')
+  await put('notifications', { ...row, read: true })
+}
+
+export async function markAllNotificationsRead(userId: string): Promise<void> {
+  const rows = await listNotifications(userId)
+  await Promise.all(rows.filter((r) => !r.read).map((r) => put('notifications', { ...r, read: true })))
+}
+
+export async function deleteNotification(userId: string, id: string): Promise<void> {
+  const row = await getOne<AppNotification>('notifications', id)
+  if (!row || row.userId !== userId) throw new Error('not-found-or-forbidden')
+  await remove('notifications', id)
 }
 
 export async function listUsage(userId: string, limit = 20): Promise<UsageRecord[]> {
@@ -151,12 +252,16 @@ export async function deleteUserData(userId: string): Promise<void> {
   const plan = (await all<PlanItem>('plan')).filter((p) => p.userId === userId)
   const usage = (await all<UsageRecord>('usage')).filter((u) => u.userId === userId)
   const sessions = (await all<{ id: string; userId: string }>('sessions')).filter((s) => s.userId === userId)
+  const favs = (await all<Favorite>('favorites')).filter((f) => f.userId === userId)
+  const notes = (await all<AppNotification>('notifications')).filter((n) => n.userId === userId)
   await Promise.all([
     ...projects.map((p) => remove('projects', p.id)),
     ...content.map((c) => remove('content', c.id)),
     ...plan.map((p) => remove('plan', p.id)),
     ...usage.map((u) => remove('usage', u.id)),
     ...sessions.map((s) => remove('sessions', s.id)),
+    ...favs.map((f) => remove('favorites', f.id)),
+    ...notes.map((n) => remove('notifications', n.id)),
   ])
   await remove('users', userId)
 }

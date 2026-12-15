@@ -40,6 +40,7 @@ export function Login() {
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [remember, setRemember] = useState(true)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -48,7 +49,7 @@ export function Login() {
     setError('')
     setBusy(true)
     try {
-      await login(email, password)
+      await login(email, password, remember)
       navigate('/app/dashboard')
     } catch (err) {
       const code = (err as Error).message
@@ -69,11 +70,18 @@ export function Login() {
           <span className="label">{t('c.password')}</span>
           <input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" autoComplete="current-password" required />
         </label>
+        <label className="flex items-center gap-2 text-[11px] font-bold text-ink-400">
+          <input type="checkbox" className="h-4 w-4 accent-brand-500" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+          {t('a.remember')}
+        </label>
         {error ? <p className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-bold text-rose-300">{error}</p> : null}
         <button type="submit" className="btn-primary w-full" disabled={busy}>
           {busy ? <Spinner className="h-4 w-4" /> : <Icon name="logout" className="h-4 w-4" />}
           {t('c.login')}
         </button>
+        <p className="rounded-lg border border-white/10 bg-navy-950/40 p-2 text-[10px] leading-relaxed text-ink-500">
+          {t('a.forgot')} {t('a.forgotNote')}
+        </p>
       </form>
       <p className="mt-5 text-center text-xs text-ink-500">
         {t('a.no')}{' '}
@@ -90,12 +98,22 @@ export function Register() {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [confirm, setConfirm] = useState('')
+  const [terms, setTerms] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError('')
+    if (password !== confirm) {
+      setError(t('a.errMatch'))
+      return
+    }
+    if (!terms) {
+      setError(t('a.errTerms'))
+      return
+    }
     setBusy(true)
     try {
       await register(name, email, password)
@@ -123,6 +141,14 @@ export function Register() {
         <label className="block">
           <span className="label">{t('c.password')}</span>
           <input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={t('a.passPh')} autoComplete="new-password" required minLength={8} />
+        </label>
+        <label className="block">
+          <span className="label">{t('a.confirm')}</span>
+          <input className="input" type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder={t('a.passPh')} autoComplete="new-password" required minLength={8} />
+        </label>
+        <label className="flex items-start gap-2 text-[11px] font-bold leading-relaxed text-ink-400">
+          <input type="checkbox" className="mt-0.5 h-4 w-4 accent-brand-500" checked={terms} onChange={(e) => setTerms(e.target.checked)} />
+          {t('a.terms')}
         </label>
         {error ? <p className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-bold text-rose-300">{error}</p> : null}
         <button type="submit" className="btn-primary w-full" disabled={busy}>

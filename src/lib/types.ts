@@ -9,6 +9,9 @@ export interface User {
   salt: string
   createdAt: string
   lastLoginAt?: string
+  avatarUrl?: string
+  preferredLanguage?: 'ar' | 'en'
+  prefs?: { productUpdates: boolean; weeklyDigest: boolean }
 }
 
 export interface Session {
@@ -17,12 +20,17 @@ export interface Session {
   createdAt: string
 }
 
+export type ProjectCategory = 'images' | 'videos' | 'designs' | 'writing' | 'audio' | 'other'
+
 export interface Project {
   id: string
   userId: string
   name: string
   description: string
   tags: string[]
+  category: ProjectCategory
+  thumbnailUrl?: string
+  favorite: boolean
   status: 'active' | 'archived'
   createdAt: string
   updatedAt: string
@@ -59,7 +67,33 @@ export interface UsageRecord {
   kind: string
   detail: string
   createdAt: string
+  tool?: string
+  status?: 'success' | 'error'
+  projectId?: string
+  credits?: number
   meta?: Record<string, unknown>
+}
+
+export type FavoriteType = 'tool' | 'project'
+
+export interface Favorite {
+  id: string
+  userId: string
+  itemType: FavoriteType
+  itemId: string
+  createdAt: string
+}
+
+export type NotificationType = 'welcome' | 'project' | 'profile' | 'system' | 'announcement'
+
+export interface AppNotification {
+  id: string
+  userId: string
+  title: string
+  message: string
+  type: NotificationType
+  read: boolean
+  createdAt: string
 }
 
 export type Locale = 'ar' | 'en'

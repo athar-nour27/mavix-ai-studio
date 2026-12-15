@@ -1,8 +1,8 @@
-export type StoreName = 'users' | 'sessions' | 'projects' | 'content' | 'plan' | 'usage'
+export type StoreName = 'users' | 'sessions' | 'projects' | 'content' | 'plan' | 'usage' | 'favorites' | 'notifications'
 
 const DB_NAME = 'mavix-studio'
-const DB_VERSION = 1
-const STORES: StoreName[] = ['users', 'sessions', 'projects', 'content', 'plan', 'usage']
+const DB_VERSION = 2
+const STORES: StoreName[] = ['users', 'sessions', 'projects', 'content', 'plan', 'usage', 'favorites', 'notifications']
 
 let dbPromise: Promise<IDBDatabase> | null = null
 

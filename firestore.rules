@@ -1,0 +1,67 @@
+rules_version = '2';
+
+// MAVIX AI Studio — Firestore security rules.
+// Every document carries `user_id` (profiles uses the auth uid as its id).
+// The browser is never trusted for ownership: user_id must equal request.auth.uid.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function owns(resource) {
+      return signedIn() && resource.data.user_id == request.auth.uid;
+    }
+
+    function ownerPayload() {
+      return signedIn() && request.resource.data.user_id == request.auth.uid;
+    }
+
+    match /profiles/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow create: if signedIn() && request.auth.uid == uid
+                    && request.resource.data.keys().hasOnly(['full_name','avatar_url','preferred_language','created_at','updated_at']);
+      allow update: if signedIn() && request.auth.uid == uid
+                    && request.resource.data.diff(resource.data).affectedKeys()
+                         .hasOnly(['full_name','avatar_url','preferred_language','prefs','updated_at']);
+      allow delete: if false; // account deletion goes through a server callable
+    }
+
+    match /projects/{projectId} {
+      allow read, update, delete: if owns(resource);
+      allow create: if ownerPayload();
+    }
+
+    match /saved_content/{docId} {
+      allow read, update, delete: if owns(resource);
+      allow create: if ownerPayload();
+    }
+
+    match /plan_items/{docId} {
+      allow read, update, delete: if owns(resource);
+      allow create: if ownerPayload();
+    }
+
+    match /favorites/{docId} {
+      allow read, delete: if owns(resource);
+      allow create: if ownerPayload();
+      allow update: if false;
+    }
+
+    match /activity_logs/{docId} {
+      allow read: if owns(resource);
+      allow create: if ownerPayload();
+      allow update, delete: if false; // append-only
+    }
+
+    match /notifications/{docId} {
+      allow read: if owns(resource);
+      allow update: if owns(resource)
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['is_read']);
+      allow delete: if owns(resource);
+      allow create: if false; // written by trusted server/cloud function
+    }
+  }
+}

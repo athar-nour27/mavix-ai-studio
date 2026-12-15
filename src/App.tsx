@@ -11,7 +11,10 @@ import Writer from './pages/Writer'
 import Templates from './pages/Templates'
 import ImageTools from './pages/ImageTools'
 import Planner from './pages/Planner'
-import Library from './pages/Library'
+import Projects from './pages/Projects'
+import Favorites from './pages/Favorites'
+import UsageHistory from './pages/UsageHistory'
+import Help from './pages/Help'
 import Admin from './pages/Admin'
 import Settings from './pages/Settings'
 
@@ -39,7 +42,11 @@ export default function App() {
                 <Route path="templates" element={<Templates />} />
                 <Route path="images" element={<ImageTools />} />
                 <Route path="planner" element={<Planner />} />
-                <Route path="library" element={<Library />} />
+                <Route path="projects" element={<Projects />} />
+                <Route path="favorites" element={<Favorites />} />
+                <Route path="usage" element={<UsageHistory />} />
+                <Route path="help" element={<Help />} />
+                <Route path="library" element={<Navigate to="/app/projects" replace />} />
                 <Route path="admin" element={<Admin />} />
                 <Route path="settings" element={<Settings />} />
               </Route>
