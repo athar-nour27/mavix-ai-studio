@@ -103,9 +103,23 @@ service cloud.firestore {
     }
 
     // Money and credits are server-owned: no browser write, ever.
+    // The daily free allowance is the ONE balance write a client may make, and
+    // the rule pins it: exactly the allowance amount, stamped with a server
+    // timestamp, and only once per ~24h. Anything else is rejected, so a user
+    // can never raise their own balance.
     match /credit_balances/{docId} {
       allow read: if owns();
-      allow write: if false;
+      allow create: if signedIn()
+                    && request.auth.uid == docId
+                    && request.resource.data.user_id == request.auth.uid
+                    && request.resource.data.credits == 30
+                    && request.resource.data.day == request.time;
+      allow update: if owns()
+                    && request.resource.data.user_id == request.auth.uid
+                    && request.resource.data.credits == 30
+                    && request.resource.data.day == request.time
+                    && request.time > resource.data.day + duration.value(20, 'h');
+      allow delete: if false;
     }
 
     match /credit_transactions/{docId} {
