@@ -90,5 +90,38 @@ create policy "usage owner read" on public.usage_records
 create policy "usage owner insert" on public.usage_records
   for insert with check (auth.uid() = user_id);
 
+-- notifications: a user may create their own notifications (welcome, project saved)
+-- and only mark them read; deleting is allowed for cleanup.
+create policy "notifications owner insert" on public.notifications
+  for insert with check (auth.uid() = user_id);
+create policy "notifications owner update" on public.notifications
+  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+create policy "notifications owner delete" on public.notifications
+  for delete using (auth.uid() = user_id);
+
 -- usage rows are append-only: no update/delete policy is granted.
 -- admin dashboards must go through a server-side role check, not a client flag.
+
+-- keep profiles in sync with auth.users (name + email captured at signup)
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer set search_path = public
+as $$
+begin
+  insert into public.profiles (id, email, full_name, preferred_language)
+  values (
+    new.id,
+    coalesce(new.email, ''),
+    coalesce(new.raw_user_meta_data->>'full_name', ''),
+    'ar'
+  )
+  on conflict (id) do nothing;
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute function public.handle_new_user();

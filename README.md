@@ -39,7 +39,7 @@ project library — built as a working MVP, not a mockup.
 | Help center (AR/EN) | Works |
 | Row-level isolation for every collection | Enforced in one guarded data layer; Firestore rules ready in `firestore.rules` |
 | Email verification, password reset email | **Not available** — needs Firebase Auth + an email sender; the login screen says so |
-| Cross-device sync | **Not available** — needs the Firebase project (see `docs/FIREBASE_SETUP.md`) |
+| Cross-device sync | Wired for Supabase (project created, schema pending apply); local provider stays active until then |
 
 ## What is deliberately **not** available
 
@@ -94,10 +94,11 @@ Any static host works because the build is fully static and uses hash routing
 
 `supabase/schema.sql` contains the portable model (profiles, projects,
 saved_content, plan_items, usage_records) with row level security policies.
-`firestore.rules` + `docs/FIREBASE_SETUP.md` carry the same model for Firebase
-(profiles, projects, saved_content, plan_items, favorites, activity_logs,
-notifications) with owner-only rules; `src/lib/firebase.ts` is the adapter
-boundary and stays inactive until the five config values exist.
+`docs/SUPABASE_SETUP.md` + `src/lib/supabase.ts` carry the Supabase wiring
+(project ref, publishable key, table names); `src/lib/supabase/impl.ts` holds the
+client, and `src/lib/data.ts` switches between Supabase and the local provider
+with an offline fallback. It activates only after the schema is applied and the
+Auth URL configuration exists.
 The shipped build implements the same model locally in `src/lib/idb.ts`
 (IndexedDB) behind one guarded access layer in `src/lib/repo.ts` — every read
 filters by the session user and every write verifies ownership first.

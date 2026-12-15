@@ -1,47 +1,36 @@
 /**
- * Data facade: Firestore when a Firebase project is configured AND a Firebase
- * session exists, otherwise the local provider. Every call falls back to local
- * storage if the network or Firestore fails, so the app keeps working offline.
+ * Data facade.
  *
- * The local provider stays the source of truth for the UI contract; the remote
- * provider must return the same shapes.
+ * When Supabase is configured AND a Supabase session exists, reads/writes go to
+ * Postgres through the publishable key (RLS decides what a user may touch).
+ * Anything else — no session, network failure, quota error — falls back to the
+ * local provider so the app keeps working offline instead of dying.
  */
 import * as local from './repo'
-import { firebaseConfig, isFirebaseConfigured } from './firebase'
+import { isSupabaseConfigured } from './supabase'
 import type { Project } from './types'
 
-type Remote = typeof import('./firebase/impl')
-let remote: Remote | null = null
-let uid = ''
+type Sb = typeof import('./supabase/impl')
+let remote: Sb | null = null
 
 export async function initCloud(): Promise<void> {
-  if (!isFirebaseConfigured() || remote) return
-  const mod = await import('./firebase/impl')
-  mod.initFirebase(firebaseConfig)
-  remote = mod
-}
-
-export function cloudUid(): string {
-  return uid
-}
-
-export function setCloudUid(next: string): void {
-  uid = next
+  if (!isSupabaseConfigured() || remote) return
+  remote = await import('./supabase/impl')
 }
 
 export function cloudActive(): boolean {
-  return Boolean(remote && uid)
+  return Boolean(remote)
 }
 
 function mapProject(row: Record<string, unknown>): Project {
   return {
     id: String(row.id ?? ''),
-    userId: String(row.user_id ?? row.userId ?? ''),
-    name: String(row.title ?? row.name ?? 'Untitled'),
+    userId: String(row.user_id ?? ''),
+    name: String(row.title ?? 'Untitled'),
     description: String(row.description ?? ''),
     tags: (row.tags as string[]) ?? [],
     category: (row.category as Project['category']) ?? 'other',
-    thumbnailUrl: (row.thumbnail_url as string) ?? undefined,
+    thumbnailUrl: (row.thumbnail_url as string) || undefined,
     favorite: Boolean(row.favorite ?? false),
     status: (row.status as Project['status']) ?? 'active',
     createdAt: String(row.created_at ?? new Date().toISOString()),
@@ -52,10 +41,12 @@ function mapProject(row: Record<string, unknown>): Project {
 export async function listProjects(userId: string, includeArchived = true): Promise<Project[]> {
   if (cloudActive()) {
     try {
-      const rows = await (remote as Remote).fbList<Record<string, unknown>>('projects')
-      return rows.map(mapProject).filter((p) => includeArchived || p.status === 'active')
+      const rows = await (remote as Sb).sbList<Record<string, unknown>>('projects')
+      if (rows.length || (await local.listProjects(userId)).length === 0) {
+        return rows.map(mapProject).filter((p) => includeArchived || p.status === 'active')
+      }
     } catch {
-      /* offline: fall back to the local mirror */
+      /* offline or not provisioned: use the local mirror */
     }
   }
   return local.listProjects(userId, includeArchived)
@@ -65,30 +56,31 @@ export async function createProject(
   userId: string,
   input: { name: string; description?: string; tags?: string[]; category?: Project['category']; thumbnailUrl?: string },
 ): Promise<Project> {
+  const draft: Project = {
+    id: '',
+    userId,
+    name: input.name,
+    description: input.description ?? '',
+    tags: input.tags ?? [],
+    category: input.category ?? 'other',
+    thumbnailUrl: input.thumbnailUrl,
+    favorite: false,
+    status: 'active',
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  }
   if (cloudActive()) {
     try {
-      const id = await (remote as Remote).fbCreate('projects', {
+      const id = await (remote as Sb).sbCreate('projects', {
         title: input.name,
-        description: input.description ?? '',
-        tags: input.tags ?? [],
-        category: input.category ?? 'other',
-        thumbnail_url: input.thumbnailUrl ?? '',
+        description: draft.description,
+        tags: draft.tags,
+        category: draft.category,
+        thumbnail_url: draft.thumbnailUrl ?? null,
         favorite: false,
         status: 'active',
       })
-      return {
-        id,
-        userId,
-        name: input.name,
-        description: input.description ?? '',
-        tags: input.tags ?? [],
-        category: input.category ?? 'other',
-        thumbnailUrl: input.thumbnailUrl,
-        favorite: false,
-        status: 'active',
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      }
+      return { ...draft, id }
     } catch {
       /* fall through */
     }
@@ -99,7 +91,7 @@ export async function createProject(
 export async function updateProject(userId: string, id: string, patch: Partial<Project>): Promise<Project> {
   if (cloudActive()) {
     try {
-      await (remote as Remote).fbUpdate('projects', id, {
+      await (remote as Sb).sbUpdate('projects', id, {
         ...(patch.name !== undefined ? { title: patch.name } : {}),
         ...(patch.description !== undefined ? { description: patch.description } : {}),
         ...(patch.tags !== undefined ? { tags: patch.tags } : {}),
@@ -117,7 +109,7 @@ export async function updateProject(userId: string, id: string, patch: Partial<P
 export async function deleteProject(userId: string, id: string): Promise<void> {
   if (cloudActive()) {
     try {
-      await (remote as Remote).fbDelete('projects', id)
+      await (remote as Sb).sbDelete('projects', id)
     } catch {
       /* fall through */
     }
