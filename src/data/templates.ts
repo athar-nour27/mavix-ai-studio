@@ -134,6 +134,14 @@ export function drawTemplate(
   ctx.fillStyle = glow
   ctx.fillRect(0, 0, width, height)
 
+  // dark scrim keeps white type legible over the bright end of the gradient
+  const scrim = ctx.createLinearGradient(0, 0, 0, height)
+  scrim.addColorStop(0, 'rgba(9,13,26,0.12)')
+  scrim.addColorStop(0.5, 'rgba(9,13,26,0.42)')
+  scrim.addColorStop(1, 'rgba(9,13,26,0.26)')
+  ctx.fillStyle = scrim
+  ctx.fillRect(0, 0, width, height)
+
   const pad = Math.round(width * 0.08)
   const headlineSize = Math.round(Math.min(width, height) * (tpl.layout === 'quote' ? 0.085 : 0.095))
   const subSize = Math.round(headlineSize * 0.42)
@@ -166,7 +174,7 @@ export function drawTemplate(
   }
 
   // accent bar
-  ctx.fillStyle = '#398BFF'
+  ctx.fillStyle = '#F2F4FA'
   ctx.fillRect(width - pad - Math.round(width * 0.18), height - pad - Math.round(height * 0.012), Math.round(width * 0.18), Math.round(height * 0.012))
 }
 
