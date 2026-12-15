@@ -139,6 +139,15 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // Results generated in the browser (keyless provider, no credits): the
+    // user owns them and may delete them.
+    match /generation_history/{docId} {
+      allow read: if owns();
+      allow create: if stampsSelf();
+      allow update: if false;
+      allow delete: if owns();
+    }
+
     // Append-only audit trail for admin actions.
     match /admin_activity_logs/{docId} {
       allow read: if isAdmin();
