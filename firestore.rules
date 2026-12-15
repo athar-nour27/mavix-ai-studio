@@ -20,13 +20,21 @@ service cloud.firestore {
       return signedIn() && request.resource.data.user_id == request.auth.uid;
     }
 
+    // Admin = listed in the server-owned `admins` collection, or flagged in the
+    // profile. The flag itself is immutable for clients (see profiles rule), so
+    // nobody can promote themselves.
+    function isAdmin() {
+      return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
     // profiles: one document per user, keyed by uid.
     match /profiles/{userId} {
       allow read: if signedIn() && request.auth.uid == userId;
       allow create: if signedIn() && request.auth.uid == userId
                     && request.resource.data.user_id == userId;
       allow update: if signedIn() && request.auth.uid == userId
-                    && request.resource.data.user_id == userId;
+                    && request.resource.data.user_id == userId
+                    && request.resource.data.role == resource.data.role;
       allow delete: if false;
     }
 
@@ -70,6 +78,61 @@ service cloud.firestore {
       allow create: if stampsSelf();
       allow update: if owns() && stampsSelf();
       allow delete: if owns();
+    }
+
+    // ---- Phase 3: AI tools, credits, subscriptions, payments -------------
+    // Configuration is public to read and admin-only to write.
+    match /ai_tools/{toolId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /subscription_plans/{planId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Money and credits are server-owned: no browser write, ever.
+    match /credit_balances/{docId} {
+      allow read: if owns();
+      allow write: if false;
+    }
+
+    match /credit_transactions/{docId} {
+      allow read: if owns();
+      allow write: if false;
+    }
+
+    match /user_subscriptions/{docId} {
+      allow read: if owns();
+      allow write: if false;
+    }
+
+    match /payment_transactions/{docId} {
+      allow read: if owns();
+      allow write: if false;
+    }
+
+    // A user may file a payment request (pending only). Approval is server/admin.
+    match /payment_orders/{docId} {
+      allow read: if owns() || isAdmin();
+      allow create: if stampsSelf() && request.resource.data.status == 'pending';
+      allow update, delete: if false;
+    }
+
+    // Generation requests are queued by the client, processed by a server.
+    match /ai_generation_requests/{docId} {
+      allow read: if owns() || isAdmin();
+      allow create: if stampsSelf()
+                    && request.resource.data.status == 'queued'
+                    && request.resource.data.credits_charged == 0;
+      allow update, delete: if false;
+    }
+
+    // Admin roster: readable by admins, writable only from the console.
+    match /admins/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow write: if false;
     }
   }
 }
