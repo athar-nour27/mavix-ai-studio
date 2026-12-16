@@ -1,0 +1,51 @@
+/**
+ * Cloudflare Pages Function: text generation through Workers AI.
+ * No key reaches the browser; the binding lives in the Pages project.
+ *
+ * POST /api/text  { prompt, system }
+ *   -> 200 { text } | 503 { error }
+ */
+const MODEL = '@cf/meta/llama-3.1-8b-instruct'
+
+const json = (status, body) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'access-control-allow-origin': '*' },
+  })
+
+export async function onRequestPost({ request, env }) {
+  if (!env.AI) return json(503, { error: 'binding-missing' })
+  let body = {}
+  try {
+    body = await request.json()
+  } catch {
+    return json(400, { error: 'bad-json' })
+  }
+  const prompt = (body?.prompt || '').toString().trim().slice(0, 4000)
+  const system = (body?.system || '').toString().trim().slice(0, 1000)
+  if (!prompt) return json(400, { error: 'empty-prompt' })
+
+  const messages = []
+  if (system) messages.push({ role: 'system', content: system })
+  messages.push({ role: 'user', content: prompt })
+
+  try {
+    const out = await env.AI.run(MODEL, { messages, max_tokens: 700 })
+    const text = (out?.response || '').toString().trim()
+    if (!text) return json(503, { error: 'empty-response' })
+    return json(200, { text })
+  } catch {
+    return json(503, { error: 'model-failed' })
+  }
+}
+
+export async function onRequestOptions() {
+  return new Response(null, {
+    status: 204,
+    headers: {
+      'access-control-allow-origin': '*',
+      'access-control-allow-methods': 'POST, OPTIONS',
+      'access-control-allow-headers': 'content-type',
+    },
+  })
+}
