@@ -37,12 +37,12 @@ export async function onRequestPost({ request, env }) {
   }
   const prompt = (body?.prompt || '').toString().trim().slice(0, 1200)
   if (!prompt) return json(400, { error: 'empty-prompt' })
-  const width = Math.min(1024, Math.max(256, Number(body?.width) || 768))
-  const height = Math.min(1024, Math.max(256, Number(body?.height) || 768))
 
   const english = await toEnglish(env, prompt)
   try {
-    const out = await env.AI.run(MODEL, { prompt: english, width, height, steps: 4 })
+    // This model rejects explicit width/height and always answers 1024x1024;
+    // the browser crops to the requested shape.
+    const out = await env.AI.run(MODEL, { prompt: english, steps: 4 })
     const base64 = out?.image
     if (!base64) return json(503, { error: 'no-image' })
     const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))
