@@ -5,7 +5,12 @@
  * POST /api/text  { prompt, system }
  *   -> 200 { text } | 503 { error }
  */
-const MODEL = '@cf/meta/llama-3.1-8b-instruct'
+// Workers AI retires models without notice, so a small chain is tried in order.
+const MODELS = [
+  '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
+  '@cf/meta/llama-4-scout-17b-16e-instruct',
+  '@cf/mistralai/mistral-small-3.1-24b-instruct',
+]
 
 const json = (status, body) =>
   new Response(JSON.stringify(body), {
@@ -29,14 +34,16 @@ export async function onRequestPost({ request, env }) {
   if (system) messages.push({ role: 'system', content: system })
   messages.push({ role: 'user', content: prompt })
 
-  try {
-    const out = await env.AI.run(MODEL, { messages, max_tokens: 700 })
-    const text = (out?.response || '').toString().trim()
-    if (!text) return json(503, { error: 'empty-response' })
-    return json(200, { text })
-  } catch {
-    return json(503, { error: 'model-failed' })
+  for (const model of MODELS) {
+    try {
+      const out = await env.AI.run(model, { messages, max_tokens: 700 })
+      const text = (out?.response || '').toString().trim()
+      if (text) return json(200, { text, model })
+    } catch {
+      /* try the next model */
+    }
   }
+  return json(503, { error: 'all-models-failed' })
 }
 
 export async function onRequestOptions() {
