@@ -14,12 +14,30 @@ const json = (status, body) =>
 
 async function toEnglish(env, prompt) {
   if (!/[\u0600-\u06FF]/.test(prompt)) return prompt
+  // A dedicated translation model mangled short Arabic prompts, so a chat model
+  // with a strict instruction is tried first and m2m100 is only the fallback.
+  const MODELS = ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/mistralai/mistral-small-3.1-24b-instruct']
+  for (const model of MODELS) {
+    try {
+      const out = await env.AI.run(model, {
+        messages: [
+          {
+            role: 'system',
+            content:
+              'Translate the user text to English for an image generator. Reply with the translation only, no quotes, no notes.',
+          },
+          { role: 'user', content: prompt },
+        ],
+        max_tokens: 200,
+      })
+      const text = (out?.response || '').toString().trim()
+      if (text) return text
+    } catch {
+      /* try the next model */
+    }
+  }
   try {
-    const out = await env.AI.run('@cf/meta/m2m100-1.2b', {
-      text: prompt,
-      source_lang: 'ar',
-      target_lang: 'en',
-    })
+    const out = await env.AI.run('@cf/meta/m2m100-1.2b', { text: prompt, source_lang: 'ar', target_lang: 'en' })
     const text = (out?.translated_text || out?.response || '').toString().trim()
     return text || prompt
   } catch {
