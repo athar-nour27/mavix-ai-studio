@@ -30,15 +30,23 @@ export async function onRequestPost({ request, env }) {
   const system = (body?.system || '').toString().trim().slice(0, 1000)
   if (!prompt) return json(400, { error: 'empty-prompt' })
 
+  const arabic = /[\u0600-\u06FF]/.test(prompt)
+  const guard = arabic
+    ? 'أجب بالعربية الفصحى السليمة فقط. لا تستخدم أي حروف لاتينية أو رموز من لغات أخرى.'
+    : 'Answer in the language the user wrote in.'
   const messages = []
-  if (system) messages.push({ role: 'system', content: system })
+  messages.push({ role: 'system', content: system ? `${system}\n${guard}` : guard })
   messages.push({ role: 'user', content: prompt })
 
   for (const model of MODELS) {
     try {
       const out = await env.AI.run(model, { messages, max_tokens: 700 })
       const text = (out?.response || '').toString().trim()
-      if (text) return json(200, { text, model })
+      if (!text) continue
+      // An Arabic answer must not contain stray Latin words or broken glyphs;
+      // when it does, another model is asked instead of shipping it.
+      if (arabic && (text.match(/[A-Za-z]/g) || []).length > 8) continue
+      return json(200, { text, model })
     } catch {
       /* try the next model */
     }
