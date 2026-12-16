@@ -45,7 +45,9 @@ export async function onRequestPost({ request, env }) {
       if (!text) continue
       // An Arabic answer must not contain stray Latin words or broken glyphs;
       // when it does, another model is asked instead of shipping it.
-      if (arabic && (text.match(/[A-Za-z]/g) || []).length > 8) continue
+      // Any Latin word inside an Arabic answer is the corruption seen in review,
+      // so the answer is discarded and another model is asked.
+      if (arabic && /[A-Za-z]{2,}/.test(text)) continue
       return json(200, { text, model })
     } catch {
       /* try the next model */
